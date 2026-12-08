@@ -1,0 +1,24 @@
+pypdf
+pdfplumber>=0.11,<1
+python-docx
+openpyxl
+xlrd
+python-pptx
+Pillow
+
+# Web API and local frontend
+fastapi>=0.165,<1
+uvicorn>=0.30,<1
+python-multipart
+httpx>=0.28,<1
+httpx2
+
+# OCR and scanned-PDF rendering
+rapidocr>=3.9,<4
+onnxruntime
+pypdfium2
+
+# Local embeddings and vector search
+sentence-transformers>=5,<7
+qdrant-client>=1.15,<2
+

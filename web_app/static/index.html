@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="上传文档并提取文字，支持扫描件 OCR" />
+    <title>文档解析与向量化</title>
+    <link rel="stylesheet" href="/static/css/app.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="hero">
+        <div class="brand-mark" aria-hidden="true">文</div>
+        <div>
+          <p class="eyebrow">DOCUMENT KNOWLEDGE PIPELINE</p>
+          <h1>把文档变成可检索的知识</h1>
+          <p class="subtitle">拖入 PDF、Word、Excel、PPT 或扫描图片，完成 OCR、切分、向量化和本地语义检索。</p>
+        </div>
+      </header>
+
+      <section class="workspace" aria-labelledby="upload-title">
+        <div class="section-heading">
+          <div>
+            <span class="step">01</span>
+            <h2 id="upload-title">选择文档</h2>
+          </div>
+          <span id="limitText" class="limit">单文件最大 50 MB</span>
+        </div>
+
+        <div id="dropZone" class="drop-zone" role="button" tabindex="0" aria-describedby="dropHint">
+          <input id="fileInput" type="file" hidden />
+          <div class="upload-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" />
+            </svg>
+          </div>
+          <p class="drop-title">拖拽文件到这里</p>
+          <p id="dropHint" class="drop-hint">或者点击选择文件</p>
+          <div class="format-chips" aria-label="主要支持格式">
+            <span>PDF</span><span>DOCX</span><span>XLSX</span><span>PPTX</span><span>图片 OCR</span>
+          </div>
+        </div>
+
+        <div id="fileCard" class="file-card" hidden>
+          <div class="file-badge" id="fileBadge">PDF</div>
+          <div class="file-details">
+            <strong id="fileName"></strong>
+            <span id="fileMeta"></span>
+          </div>
+          <button id="removeFile" class="icon-button" type="button" aria-label="移除文件">×</button>
+        </div>
+
+        <div class="configuration-grid single-column">
+          <section class="config-card" aria-labelledby="metadata-title">
+            <div class="config-title-row">
+              <div><span class="step">02</span><h3 id="metadata-title">文档元数据</h3></div>
+              <button id="showFieldForm" class="text-button" type="button">＋ 添加字段</button>
+            </div>
+            <div class="metadata-table" role="table" aria-label="文档元数据">
+              <div class="metadata-row system-row" role="row"><span role="cell">创建时间</span><span id="systemTime" role="cell">由系统生成</span></div>
+              <div id="metadataRows"></div>
+            </div>
+            <div id="newFieldForm" class="new-field-form" hidden>
+              <div class="inline-fields">
+                <label class="field-label">显示名称<input id="newFieldName" maxlength="80" placeholder="例如：客户名称" /></label>
+                <label class="field-label">字段标识<input id="newFieldKey" maxlength="64" placeholder="例如：customer" /></label>
+              </div>
+              <div class="inline-fields">
+                <label class="field-label">类型<select id="newFieldType"><option value="text">文本</option><option value="number">数字</option><option value="date">日期</option><option value="boolean">是/否</option><option value="tags">标签</option></select></label>
+                <label class="field-label">默认值<input id="newFieldDefault" placeholder="以后上传时自动带出" /></label>
+              </div>
+              <label class="check-label"><input id="newFieldRequired" type="checkbox" /> 必填字段</label>
+              <div class="form-actions"><button id="cancelField" class="secondary-button" type="button">取消</button><button id="saveField" class="secondary-button accent" type="button">保存字段模板</button></div>
+            </div>
+          </section>
+        </div>
+
+        <div id="errorBox" class="error-box" role="alert" hidden></div>
+
+        <button id="parseButton" class="primary-button" type="button" disabled>
+          <span class="button-label">解析文档</span>
+          <span class="spinner" aria-hidden="true"></span>
+        </button>
+        <div id="progressPanel" class="progress-panel" hidden><div class="progress-label"><strong id="progressStage">准备中</strong><span id="progressValue">0%</span></div><div class="progress-track"><span id="progressBar"></span></div></div>
+
+        <section class="document-history" aria-labelledby="history-title">
+          <div class="config-title-row"><div><span class="step">历史</span><h3 id="history-title">已处理文档</h3></div><span id="documentHistoryCount" class="saved-hint"></span></div>
+          <div id="documentHistoryList" class="selectable-list"></div>
+          <div class="pager"><button id="documentsPrev" class="secondary-button" type="button">上一页</button><span id="documentsPageInfo">第 1 页</span><button id="documentsNext" class="secondary-button" type="button">下一页</button></div>
+        </section>
+      </section>
+
+      <section id="resultSection" class="workspace result-workspace" aria-labelledby="result-title" hidden>
+        <div class="section-heading">
+          <div>
+            <span class="step">03</span>
+            <h2 id="result-title">解析结果</h2>
+          </div>
+          <div class="result-actions">
+            <button id="copyButton" class="secondary-button" type="button">复制文字</button>
+            <button id="downloadButton" class="secondary-button" type="button">下载 TXT</button>
+          </div>
+        </div>
+        <div id="resultStats" class="result-stats"></div>
+        <pre id="resultContent" class="result-content" tabindex="0"></pre>
+        <section id="ocrReviewSection" class="ocr-review-section" hidden aria-labelledby="ocr-review-title">
+          <div class="config-title-row">
+            <div><span class="step">AI</span><h3 id="ocr-review-title">检查扫描识别结果</h3></div>
+            <span class="saved-hint">只标记疑似问题，不修改原文</span>
+          </div>
+          <p class="field-help">AI 会检查人名、金额、日期、编号、单位、乱码和前后语义冲突，结果仅供人工核对。</p>
+          <div class="inline-fields">
+            <label class="field-label">检查模式
+              <select id="reviewModel">
+                <option value="qwen-plus">准确检查（qwen-plus）</option>
+                <option value="qwen-flash">经济检查（qwen-flash）</option>
+              </select>
+            </label>
+            <label class="check-label review-confirm"><input id="reviewCloudConfirm" type="checkbox" /> 我同意将 OCR 文字发送到百炼，可能产生费用</label>
+          </div>
+          <button id="reviewButton" class="secondary-button accent" type="button">AI 检查扫描结果</button>
+          <div id="reviewStatus" class="review-status" hidden></div>
+          <div id="reviewSummary" class="result-stats"></div>
+          <div id="reviewActions" class="result-actions" hidden>
+            <button id="copyReviewButton" class="secondary-button" type="button">复制问题清单</button>
+            <button id="downloadReviewButton" class="secondary-button" type="button">导出 JSON</button>
+          </div>
+          <div id="reviewIssues" class="review-issues"></div>
+        </section>
+      </section>
+
+      <section id="structuredSection" class="workspace result-workspace" aria-labelledby="structured-title" hidden>
+        <div class="section-heading">
+          <div><span class="step">04A</span><h2 id="structured-title">表格结构化处理</h2></div>
+          <span class="saved-hint">原始数据保留不变 · 支持翻页</span>
+        </div>
+        <p class="field-help structure-intro">原生表格直接读取单元格，扫描页由百炼按原图还原。处理完成后可核对结果并按行发布到检索。</p>
+
+        <div class="structure-layout">
+          <section class="config-card">
+            <div class="config-title-row"><div><span class="step">1</span><h3>选择表格</h3></div><span id="tableCount" class="saved-hint"></span></div>
+            <div id="structureTableList" class="selectable-list"></div>
+            <div class="pager"><button id="tablesPrev" class="secondary-button" type="button">上一页</button><span id="tablesPageInfo">第 1 页</span><button id="tablesNext" class="secondary-button" type="button">下一页</button></div>
+            <label id="structurePageControl" class="field-label" hidden>直接识别原图页码
+              <input id="structurePages" type="text" maxlength="500" placeholder="例如 1, 3-5" />
+              <small id="structurePageHint" class="saved-hint"></small>
+            </label>
+          </section>
+
+          <section class="config-card">
+            <div class="config-title-row"><div><span class="step">2</span><h3>字段模板</h3></div><button id="newStructureTemplate" class="text-button" type="button">＋ 新建模板</button></div>
+            <label class="field-label">字段识别方式<select id="structureTemplateSelect"><option value="">自动识别列</option></select></label>
+            <div class="pager"><button id="templatesPrev" class="secondary-button" type="button">上一页</button><span id="templatesPageInfo">第 1 页</span><button id="templatesNext" class="secondary-button" type="button">下一页</button></div>
+            <div id="structureTemplateForm" class="new-field-form" hidden>
+              <div class="inline-fields">
+                <label class="field-label">模板名称<input id="structureTemplateName" maxlength="80" placeholder="例如：销售明细" /></label>
+                <label class="field-label">说明<input id="structureTemplateDescription" maxlength="300" placeholder="这个模板用于什么表格" /></label>
+              </div>
+              <div id="structureFieldRows" class="structure-field-rows"></div>
+              <div class="form-actions">
+                <button id="addStructureField" class="secondary-button" type="button">＋ 添加字段</button>
+                <button id="suggestStructureFields" class="secondary-button" type="button">AI 建议字段</button>
+                <button id="saveStructureTemplate" class="secondary-button accent" type="button">保存模板</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section id="tablePreviewPanel" class="table-preview-panel" hidden>
+          <div class="config-title-row"><div><span class="step">预览</span><h3 id="tablePreviewTitle">表格内容</h3></div><span id="tablePreviewCount" class="saved-hint"></span></div>
+          <div id="tablePreview" class="data-table-wrap"></div>
+          <div class="pager"><button id="tableRowsPrev" class="secondary-button" type="button">上一页</button><span id="tableRowsPageInfo">第 1 页</span><button id="tableRowsNext" class="secondary-button" type="button">下一页</button></div>
+        </section>
+
+        <div class="inline-fields structure-run-controls">
+          <label id="structureModelControl" class="field-label">结构化模型
+            <select id="structureModel"><option value="qwen3.7-plus">qwen3.7-plus</option><option value="qwen3.8-flash">qwen3.8-flash</option><option value="qwen-plus">qwen-plus</option><option value="qwen-flash">qwen-flash</option></select>
+          </label>
+          <label id="structureConsentControl" class="check-label review-confirm"><input id="structureCloudConfirm" type="checkbox" /> 我同意将选定内容发送到百炼，可能产生费用</label>
+        </div>
+        <div class="result-actions structure-task-actions">
+          <button id="runStructureButton" class="primary-button compact" type="button">开始结构化处理</button>
+          <button id="resumeStructureButton" class="secondary-button" type="button" hidden>重试未完成部分</button>
+          <button id="checkStructureButton" class="secondary-button" type="button" hidden>查看任务进度</button>
+        </div>
+        <div id="structureStatus" class="review-status" role="status" aria-live="polite" hidden></div>
+
+        <section id="structuredResultsPanel" class="structured-results" hidden>
+          <div class="section-heading compact-heading">
+            <div><span class="step">结果</span><h2>结构化数据</h2></div>
+            <div class="result-actions"><button id="publishStructureButton" class="primary-button compact" type="button" hidden>按行发布到检索</button><button class="secondary-button structure-export" data-format="json" type="button">JSON</button><button class="secondary-button structure-export" data-format="csv" type="button">CSV</button><button class="secondary-button structure-export" data-format="xlsx" type="button">Excel</button></div>
+          </div>
+          <div id="structuredResultStats" class="result-stats"></div>
+          <div id="structuredResultTable" class="data-table-wrap"></div>
+          <div class="pager"><button id="recordsPrev" class="secondary-button" type="button">上一页</button><span id="recordsPageInfo">第 1 页</span><button id="recordsNext" class="secondary-button" type="button">下一页</button></div>
+        </section>
+      </section>
+
+      <section id="chunkSection" class="workspace result-workspace" aria-labelledby="chunk-title" hidden>
+        <div class="section-heading">
+          <div><span class="step">04</span><h2 id="chunk-title">选择切分方式</h2></div>
+          <span class="saved-hint">会自动记住本次选择</span>
+        </div>
+        <div class="configuration-grid single-column">
+          <section class="config-card">
+            <label class="field-label">切分策略<select id="chunkMethod"></select></label>
+            <div class="inline-fields">
+              <label class="field-label">块大小（Token）<input id="chunkSize" type="number" min="80" max="480" value="380" /></label>
+              <label class="field-label">重叠（Token）<input id="chunkOverlap" type="number" min="0" max="120" value="60" /></label>
+            </div>
+            <label id="semanticThresholdRow" class="field-label" hidden>语义断点阈值<input id="semanticThreshold" type="number" min="0" max="1" step="0.05" value="0.45" /></label>
+            <p id="chunkDescription" class="field-help"></p>
+            <div id="cloudNotice" class="cloud-notice" hidden>
+              <strong>隐私提示</strong>
+              <p>表格仍在本地切分；非表格正文将发送到阿里云百炼的 qwen-flash，模型只返回边界，不改写原文。</p>
+              <label class="check-label"><input id="cloudConfirm" type="checkbox" /> 我同意发送上述正文并可能产生 API 费用</label>
+            </div>
+          </section>
+        </div>
+        <button id="previewButton" class="primary-button" type="button">生成切片预览</button>
+        <div id="previewStats" class="result-stats preview-stats"></div>
+        <div id="chunkList" class="chunk-list"></div>
+        <button id="indexButton" class="primary-button" type="button" hidden>确认切片并向量化</button>
+      </section>
+
+      <section id="searchSection" class="workspace result-workspace" aria-labelledby="search-title" hidden>
+        <div class="section-heading"><div><span class="step">05</span><h2 id="search-title">向量化完成 · 语义搜索</h2></div></div>
+        <div class="search-row"><input id="searchInput" placeholder="例如：合同的付款条件是什么？" /><button id="searchButton" class="primary-button compact" type="button">搜索</button></div>
+        <div id="searchResults" class="chunk-list"></div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="/static/js/app.js" defer></script>
+  </body>
+</html>
+
